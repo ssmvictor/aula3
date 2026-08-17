@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OneDrive — Aula de Informática</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#c8dbe8;
+  --paper-hi:#dbeef8;
+  --paper-lo:#b6c9d7;
+  --ink:#09141f;
+  --ink-3:rgba(9,20,31,.82);
+  --accent:#005fb8;
+  --accent-2:#0078d4;
+  --line:rgba(9,20,31,.28);
+  --ease:cubic-bezier(.77,0,.175,1);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{font-size:calc(.5rem + .4167vw)}
+@media(max-width:760px){html{font-size:calc(.62rem + .55vw)}}
+body{
+  background:var(--paper);
+  color:var(--ink);
+  font-family:'Space Grotesk',sans-serif;
+  overflow:hidden;
+  height:100vh;
+  height:100dvh;
+  -webkit-font-smoothing:antialiased;
+}
+::selection{background:var(--accent);color:#fff}
+.sr-only{
+  position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+  clip:rect(0,0,0,0);white-space:nowrap;border:0;
+}
+
+/* ---------- camadas fixas: grade, furos, moldura ---------- */
+.gridlayer{position:fixed;inset:0;z-index:0;pointer-events:none}
+.holes{position:fixed;left:1.1rem;top:0;bottom:0;z-index:1;pointer-events:none}
+.frame{
+  position:fixed;inset:1.4rem;z-index:2;pointer-events:none;
+  border:1px solid var(--line);
+}
+
+/* ---------- chrome: topo, rodapé ---------- */
+.chrome{position:fixed;z-index:40;font-family:'IBM Plex Mono',monospace;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase}
+.chrome.tl{top:2.3rem;left:3.6rem;display:flex;gap:1.4rem;align-items:baseline}
+.chrome.tl .dot{width:.45rem;height:.45rem;background:var(--accent);border-radius:50%;display:inline-block;transform:translateY(-.05rem)}
+.chrome.tr{top:2.3rem;right:2.6rem;color:var(--ink-3)}
+.chrome.bl{bottom:2.3rem;left:3.6rem;color:var(--ink-3)}
+.counter{
+  position:fixed;right:2.4rem;bottom:1.6rem;z-index:40;
+  font-family:'Space Grotesk',sans-serif;font-weight:700;
+  font-size:2rem;line-height:1;display:flex;align-items:baseline;gap:.5rem;
+}
+.counter .total{font-size:.85rem;font-family:'IBM Plex Mono',monospace;color:var(--ink-3);letter-spacing:.1em}
+.ghostnum{
+  position:fixed;right:-1.5vw;bottom:-6vw;z-index:0;pointer-events:none;
+  font-weight:700;font-size:34vw;line-height:.78;letter-spacing:-.05em;
+  color:transparent;-webkit-text-stroke:1.5px rgba(9,20,31,.12);
+  transition:opacity .5s;
+}
+
+/* barra de progresso */
+.progress{position:fixed;left:0;bottom:0;height:5px;width:100%;z-index:50;background:transparent}
+.progress i{display:block;height:100%;background:var(--accent);width:0;transition:width .8s var(--ease)}
+
+/* ---------- palco dos slides ---------- */
+.stage{position:fixed;inset:0;z-index:10}
+.slide{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;justify-content:center;
+  padding:6.5rem 9vw 6rem 12vw;
+  visibility:hidden;opacity:0;
+}
+.slide.active{visibility:visible;opacity:1;z-index:2}
+.slide.exit-left,.slide.exit-right{visibility:visible;z-index:1}
+.slide.exit-left{animation:outL .8s var(--ease) both}
+.slide.exit-right{animation:outR .8s var(--ease) both}
+.slide.enter-left{animation:inL .8s var(--ease) both}
+.slide.enter-right{animation:inR .8s var(--ease) both}
+@keyframes inR{from{opacity:0;transform:translateX(2.4rem)}to{opacity:1;transform:none}}
+@keyframes outL{from{opacity:1;transform:none}to{opacity:0;transform:translateX(-2.4rem)}}
+@keyframes inL{from{opacity:0;transform:translateX(-2.4rem)}to{opacity:1;transform:none}}
+@keyframes outR{from{opacity:1;transform:none}to{opacity:0;transform:translateX(2.4rem)}}
+
+/* stagger de conteúdo */
+.slide .rev{opacity:0;transform:translateY(2.2rem)}
+body.instant .slide .rev{animation:none!important;opacity:1;transform:none}
+.slide.active .rev{animation:revUp .9s cubic-bezier(.19,1,.22,1) forwards}
+@keyframes revUp{to{opacity:1;transform:none}}
+.slide.active .rev:nth-child(1){animation-delay:.10s}
+.slide.active .rev:nth-child(2){animation-delay:.18s}
+.slide.active .rev:nth-child(3){animation-delay:.26s}
+.slide.active .rev:nth-child(4){animation-delay:.34s}
+.slide.active .rev:nth-child(5){animation-delay:.42s}
+.slide.active .rev:nth-child(6){animation-delay:.50s}
+.slide.active .rev:nth-child(7){animation-delay:.58s}
+.slide.active .rev:nth-child(8){animation-delay:.66s}
+
+/* ---------- tipografia ---------- */
+.kicker{
+  font-family:'IBM Plex Mono',monospace;font-size:.78rem;letter-spacing:.22em;
+  text-transform:uppercase;color:var(--ink-3);margin-bottom:1.6rem;
+  display:flex;align-items:center;gap:.9rem;
+}
+.kicker::before{content:"";width:2.6rem;height:1px;background:var(--ink-3)}
+h1,h2{font-weight:700;letter-spacing:-.03em;line-height:.98}
+.h-xl{font-size:clamp(3.2rem,9.5vw,10.5rem)}
+.h-lg{font-size:clamp(2.4rem,5.6vw,6rem)}
+.h-md{font-size:clamp(1.9rem,3.8vw,4rem)}
+em,.it{font-family:'Instrument Serif',serif;font-style:italic;font-weight:400;letter-spacing:-.01em}
+.accent{color:var(--accent)}
+.lead{font-size:clamp(1.1rem,1.55vw,1.6rem);line-height:1.5;max-width:36em;color:var(--ink);font-weight:500}
+.lead b{font-weight:700}
+.mono{font-family:'IBM Plex Mono',monospace}
+
+/* ---------- componentes ---------- */
+.rule{height:1px;background:var(--line);margin:1.8rem 0}
+.tag{
+  display:inline-block;font-family:'IBM Plex Mono',monospace;font-size:.68rem;
+  letter-spacing:.18em;text-transform:uppercase;border:1px solid var(--ink);
+  padding:.32rem .7rem;border-radius:99px;
+}
+.tag.solid{background:var(--ink);color:var(--paper)}
+.tag.blue{border-color:var(--accent);color:var(--accent)}
+
+.callout{
+  border:1px solid var(--ink);background:var(--paper-hi);
+  padding:1.4rem 1.7rem;position:relative;max-width:48rem;
+}
+.callout::before{
+  content:"";position:absolute;inset:.35rem;border:1px dashed var(--line);pointer-events:none;
+}
+.callout .lbl{font-family:'IBM Plex Mono',monospace;font-size:.66rem;letter-spacing:.2em;text-transform:uppercase;color:var(--accent);margin-bottom:.5rem}
+
+.numlist{list-style:none;display:flex;flex-direction:column}
+.numlist li{
+  display:flex;align-items:baseline;gap:1.6rem;
+  padding:.85rem 0;border-bottom:1px solid var(--line);
+}
+.numlist li:first-child{border-top:1px solid var(--line)}
+.numlist .n{
+  font-family:'IBM Plex Mono',monospace;font-size:.8rem;color:var(--accent);
+  min-width:2.2rem;
+}
+.numlist .t{font-weight:700;font-size:1.28rem;min-width:12rem;letter-spacing:-.01em}
+.numlist .d{color:var(--ink-3);font-size:1.08rem;line-height:1.45}
+
+/* grade de vantagens */
+.vgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:.85rem;margin-top:.4rem}
+.vcard{
+  border:1px solid var(--ink);padding:.95rem 1.1rem 1.05rem;background:var(--paper);
+  display:flex;flex-direction:column;gap:.5rem;min-height:7.7rem;position:relative;
+  transition:background .35s,transform .35s;
+}
+.vcard:hover{background:var(--paper-hi);transform:translateY(-.3rem)}
+.vcard .vn{font-family:'IBM Plex Mono',monospace;font-size:.7rem;color:var(--accent);letter-spacing:.15em}
+.vcard .vt{font-weight:700;font-size:1.35rem;letter-spacing:-.015em;line-height:1.1}
+.vcard .vd{font-size:.98rem;line-height:1.45;color:var(--ink-3)}
+
+/* anatomia do endereço */
+.addr{
+  display:flex;align-items:baseline;flex-wrap:wrap;
+  font-weight:700;font-size:clamp(2rem,5.2vw,5.4rem);letter-spacing:-.03em;line-height:1.1;
+}
+.addr .at{color:var(--accent);font-family:'Instrument Serif',serif;font-style:italic;font-weight:400;padding:0 .1em}
+.addr .seg{position:relative;padding:0 .12em}
+.addr .seg i{
+  position:absolute;left:.12em;right:.12em;bottom:-.35em;height:2px;background:currentColor;opacity:.35;
+}
+.legend{display:flex;gap:2.6rem;flex-wrap:wrap;margin-top:2.6rem}
+.legend .item{max-width:15rem}
+.legend .swatch{font-weight:700;font-size:1.14rem;margin-bottom:.35rem;display:flex;align-items:center;gap:.5rem}
+.legend .swatch::before{content:"";width:1.6rem;height:2px;background:currentColor}
+.legend p{font-size:1rem;line-height:1.5;color:var(--ink-3)}
+
+/* versus */
+.versus{display:flex;flex-direction:column;margin-top:.2rem}
+.vs-head,.vs-row{display:grid;grid-template-columns:9.5rem 1fr 1fr;gap:1.6rem;align-items:baseline}
+.vs-head{padding-bottom:.7rem;border-bottom:2px solid var(--ink)}
+.vs-head .colh{font-weight:700;font-size:1.5rem;letter-spacing:-.02em;display:flex;align-items:center;gap:.7rem}
+.vs-row{padding:.68rem 0;border-bottom:1px solid var(--line)}
+.vs-row .crit{font-family:'IBM Plex Mono',monospace;font-size:.7rem;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-3)}
+.vs-row .mail{font-weight:500;font-size:1.08rem;line-height:1.4}
+.vs-row .zap{font-size:1.04rem;line-height:1.4;color:var(--ink-3)}
+.vs-row .mail b{font-weight:700}
+
+/* dinâmica */
+.duo{display:grid;grid-template-columns:1fr 1.35fr;gap:1.4rem;align-items:stretch;margin-top:.4rem}
+.panel{border:1px solid var(--ink);padding:1.3rem 1.5rem;background:var(--paper);position:relative}
+.panel .ph{font-family:'IBM Plex Mono',monospace;font-size:.66rem;letter-spacing:.2em;text-transform:uppercase;margin-bottom:.8rem;display:flex;justify-content:space-between;align-items:center}
+.panel.zap .ph{color:var(--ink-3)}
+.panel.mail .ph{color:var(--accent)}
+.zapmsg{
+  background:var(--paper-hi);border:1px solid var(--line);border-radius:.9rem .9rem .9rem .15rem;
+  padding:.8rem 1.05rem;font-size:1.14rem;max-width:78%;margin-bottom:.6rem;
+}
+.zapmsg small{display:block;text-align:right;font-size:.62rem;color:var(--ink-3);margin-top:.25rem;font-family:'IBM Plex Mono',monospace}
+.maildoc{font-size:.98rem;line-height:1.5}
+.maildoc .mrow{padding:.45rem 0;border-bottom:1px dashed var(--line)}
+.maildoc .mrow b{font-family:'IBM Plex Mono',monospace;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:500;margin-right:.6rem}
+.maildoc .body{padding-top:.8rem}
+.arrowmid{align-self:center;justify-self:center}
+
+/* capa */
+.cover-at{
+  position:absolute;right:4vw;top:50%;transform:translateY(-52%);
+  width:min(32vw,28rem);z-index:0;opacity:.95;
+}
+.titlestack{position:relative;z-index:1}
+.cover-meta{
+  display:flex;gap:1rem;margin-top:2.6rem;flex-wrap:wrap;
+}
+
+/* resumo */
+.take{display:flex;flex-direction:column;gap:0}
+.take li{
+  list-style:none;display:flex;gap:2rem;align-items:baseline;
+  padding:1.35rem 0;border-bottom:1px solid var(--line);
+}
+.take li:first-child{border-top:1px solid var(--line)}
+.take .tn{font-family:'IBM Plex Mono',monospace;color:var(--accent);font-size:.85rem}
+.take .tt{font-size:clamp(1.2rem,2.1vw,1.95rem);font-weight:700;letter-spacing:-.02em;line-height:1.2}
+
+/* janela de e-mail (anatomia da mensagem) */
+.mailwin{border:1px solid var(--ink);background:var(--paper-hi)}
+.mailwin .bar{display:flex;align-items:center;gap:.45rem;padding:.6rem .9rem;border-bottom:1px solid var(--ink)}
+.mailwin .bar b{width:.6rem;height:.6rem;border-radius:50%;border:1px solid var(--ink)}
+.mailwin .bar b:first-child{background:var(--accent);border-color:var(--accent)}
+.mailwin .bar span{margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:.62rem;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-3)}
+.mfield{display:flex;align-items:baseline;gap:.9rem;padding:.6rem 1rem;border-bottom:1px dashed var(--line);font-size:1.03rem}
+.mfield .fk{font-family:'IBM Plex Mono',monospace;font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);min-width:4.4rem;font-weight:500}
+.mfield .fb{margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:.66rem;color:var(--accent)}
+.mfield .fv.dim{color:var(--ink-3)}
+.mbody{padding:.85rem 1rem;font-size:1rem;line-height:1.55;color:var(--ink-3)}
+.chip{display:inline-flex;align-items:center;gap:.5rem;border:1px solid var(--ink);padding:.32rem .7rem;font-family:'IBM Plex Mono',monospace;font-size:.68rem;background:var(--paper)}
+.fieldnotes{display:flex;flex-direction:column}
+.fieldnotes .fn{display:flex;gap:.9rem;padding:.66rem 0;border-bottom:1px solid var(--line);align-items:baseline}
+.fieldnotes .fn:first-child{border-top:1px solid var(--line)}
+.fieldnotes .fb{font-family:'IBM Plex Mono',monospace;color:var(--accent);font-size:.72rem;min-width:1.7rem}
+.fieldnotes .ft{font-weight:700;font-size:1.02rem;min-width:5.2rem}
+.fieldnotes .fd{font-size:.97rem;color:var(--ink-3);line-height:1.45}
+
+/* provedores */
+.prov{display:grid;grid-template-columns:1fr 1fr;gap:1.3rem;margin-top:1.5rem}
+.provcard{border:1px solid var(--ink);padding:1.3rem 1.5rem 1.1rem;background:var(--paper);display:flex;flex-direction:column;transition:background .35s}
+.provcard:hover{background:var(--paper-hi)}
+.provcard .phead{display:flex;align-items:baseline;justify-content:space-between;border-bottom:2px solid var(--ink);padding-bottom:.65rem;margin-bottom:.4rem}
+.provcard .pname{font-weight:700;font-size:1.65rem;letter-spacing:-.02em}
+.provcard .paddr{font-family:'IBM Plex Mono',monospace;font-size:.75rem;color:var(--accent)}
+.provcard ul{list-style:none;display:flex;flex-direction:column}
+.provcard li{padding:.62rem 0;border-bottom:1px solid var(--line);font-size:1.02rem;line-height:1.48;display:flex;gap:.7rem;align-items:baseline}
+.provcard li:last-child{border-bottom:none}
+.provcard li::before{content:"—";color:var(--accent);font-family:'IBM Plex Mono',monospace;flex:none}
+.provcard li b{font-weight:700}
+
+/* checklist da atividade */
+.check{list-style:none;display:flex;flex-direction:column;margin-top:1.2rem;max-width:64rem}
+.check li{display:flex;gap:1.2rem;align-items:baseline;padding:.72rem 0;border-bottom:1px solid var(--line)}
+.check li:first-child{border-top:1px solid var(--line)}
+.check .box{width:1rem;height:1rem;border:1.5px solid var(--ink);flex:none;transform:translateY(.12rem)}
+.check .ct{font-weight:700;font-size:1.18rem;min-width:16rem;letter-spacing:-.01em}
+.check .cd{color:var(--ink-3);font-size:1.02rem;line-height:1.45}
+
+/* quiz */
+.quiz{border:1px solid var(--ink);background:var(--paper-hi);padding:1.4rem 1.7rem 1.2rem;max-width:56rem;position:relative}
+.quiz::before{content:"";position:absolute;inset:.35rem;border:1px dashed var(--line);pointer-events:none}
+.quiz .qstep{font-family:'IBM Plex Mono',monospace;font-size:.66rem;letter-spacing:.2em;text-transform:uppercase;color:var(--accent);margin-bottom:.6rem}
+.quiz .qq{font-weight:700;font-size:1.3rem;letter-spacing:-.01em;line-height:1.25;margin-bottom:1rem;max-width:32em}
+.qopt{display:flex;justify-content:space-between;align-items:center;gap:1rem;width:100%;min-height:44px;text-align:left;background:var(--paper);border:1px solid var(--ink);padding:.75rem 1rem;font-family:'Space Grotesk',sans-serif;font-size:1.08rem;color:var(--ink);cursor:pointer;margin-bottom:.55rem;transition:transform .25s,background .25s,color .25s,opacity .25s}
+.qopt:hover:not(:disabled){transform:translateX(.35rem)}
+.qopt .mark{font-family:'IBM Plex Mono',monospace;font-size:.8rem}
+.qopt.right{background:var(--ink);color:var(--paper)}
+.qopt.right .mark{color:var(--paper)}
+.qopt.wrong{opacity:.4;text-decoration:line-through}
+.qopt:disabled{cursor:default}
+.qfeed{font-size:1.02rem;line-height:1.5;color:var(--ink);margin-top:.3rem;min-height:1.5rem}
+.qfeed b{color:var(--accent)}
+.qnext{min-height:44px;margin-top:.6rem;cursor:pointer;font-family:'IBM Plex Mono',monospace;font-size:.7rem;letter-spacing:.16em;text-transform:uppercase;border:1px solid var(--ink);background:var(--ink);color:var(--paper);padding:.5rem 1rem;border-radius:99px;transition:background .3s,color .3s}
+.qnext:hover{background:var(--paper);color:var(--ink)}
+
+/* navegação */
+.navbtn{
+  position:fixed;top:50%;transform:translateY(-50%);z-index:60;
+  width:3.2rem;height:3.2rem;min-width:44px;min-height:44px;border-radius:50%;border:1px solid var(--ink);
+  background:var(--paper);color:var(--ink);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:background .3s,color .3s;font-size:1.14rem;
+}
+.navbtn:hover:not(:disabled){background:var(--ink);color:var(--paper)}
+.navbtn:disabled{opacity:.35;cursor:not-allowed}
+.navbtn.prev{left:2.2rem}
+.navbtn.next{right:2.2rem}
+.hint{
+  position:fixed;bottom:2.5rem;left:50%;transform:translateX(-50%);z-index:40;
+  font-family:'IBM Plex Mono',monospace;font-size:.7rem;letter-spacing:.2em;
+  text-transform:uppercase;color:var(--ink-3);
+  transition:opacity 1s;
+}
+.fsbtn{
+  position:fixed;bottom:4.6rem;right:2.4rem;z-index:60;cursor:pointer;
+  font-family:'IBM Plex Mono',monospace;font-size:.68rem;letter-spacing:.16em;text-transform:uppercase;
+  border:1px solid var(--ink);background:transparent;color:var(--ink);
+  padding:.4rem .8rem;border-radius:99px;transition:background .3s,color .3s;
+}
+.fsbtn:hover{background:var(--ink);color:var(--paper)}
+
+/* pastas coloridas (slide de cores) */
+.folderrow{display:flex;gap:1.1rem;flex-wrap:wrap;margin-top:.4rem}
+.folder{display:flex;flex-direction:column;align-items:center;gap:.5rem;min-width:5.4rem}
+.folder svg{width:4.6rem;height:auto;display:block;transition:transform .3s}
+.folder:hover svg{transform:translateY(-.25rem)}
+.folder .fname{font-family:'IBM Plex Mono',monospace;font-size:.62rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);text-align:center;line-height:1.3}
+
+@media(max-height:600px){
+  .slide{justify-content:flex-start;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
+}
+
+@media(max-width:900px),(max-height:600px) and (pointer:coarse){
+  html{font-size:clamp(14px,3.8vw,16px)}
+  .frame{inset:.65rem}
+  .holes{left:.35rem}
+  .chrome.tl{top:1.35rem;left:1.8rem;right:5rem;gap:.7rem;font-size:.62rem}
+  .chrome.tl span:last-child,.chrome.tr,.chrome.bl,.hint,.fsbtn{display:none}
+  .counter{right:calc(1.35rem + env(safe-area-inset-right));bottom:calc(1rem + env(safe-area-inset-bottom));font-size:1.5rem}
+  .counter .total{font-size:.7rem}
+  .slide{
+    bottom:calc(4.5rem + env(safe-area-inset-bottom));
+    justify-content:flex-start;
+    overflow-y:auto;
+    overscroll-behavior-y:contain;
+    -webkit-overflow-scrolling:touch;
+    padding:calc(4.5rem + env(safe-area-inset-top)) calc(1.35rem + env(safe-area-inset-right)) 1.5rem calc(1.8rem + env(safe-area-inset-left));
+  }
+  .kicker{margin-bottom:1rem;gap:.6rem}
+  .kicker::before{width:1.5rem}
+  .rule{margin:1.2rem 0}
+  .callout,.quiz{padding:1.1rem 1.2rem}
+  .mono,.mfield .fv{overflow-wrap:anywhere}
+  .legend{flex-direction:column;gap:1.1rem;margin-top:2rem}
+  .legend .item{max-width:none}
+  .mail-layout{grid-template-columns:1fr!important;gap:1rem!important}
+  .mfield{align-items:flex-start;gap:.45rem;flex-wrap:wrap}
+  .mfield .fk{min-width:3.6rem}
+  .fieldnotes .fn{display:grid;grid-template-columns:auto 1fr;gap:.25rem .7rem}
+  .fieldnotes .ft{min-width:0}
+  .fieldnotes .fd{grid-column:2}
+  .duo{grid-template-columns:1fr}
+  .vgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .vcard{grid-column:span 1 !important;min-width:0;min-height:0}
+  .vs-head,.vs-row{grid-template-columns:1fr 1fr;gap:.5rem .8rem}
+  .vs-head>span:first-child,.vs-row .crit{grid-column:1/-1}
+  .numlist li{display:grid;grid-template-columns:auto 1fr;gap:.25rem .8rem}
+  .numlist .t{min-width:0}
+  .numlist .d{grid-column:2}
+  .prov{grid-template-columns:1fr}
+  .provcard .phead{flex-wrap:wrap;gap:.35rem .8rem}
+  .check li{display:grid;grid-template-columns:auto 1fr;gap:.25rem .8rem}
+  .check .ct{min-width:0}
+  .check .cd{grid-column:2}
+  .take li{gap:1rem;align-items:flex-start}
+  .zapmsg{max-width:90%}
+  .cover-at{display:none}
+  .ghostnum{display:none}
+  .navbtn{display:flex;top:auto;bottom:calc(1rem + env(safe-area-inset-bottom));transform:none;background:var(--paper-hi)}
+  .navbtn.prev{left:calc(50% - 3.6rem)}
+  .navbtn.next{right:calc(50% - 3.6rem)}
+}
+
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  .slide .rev{opacity:1;transform:none}
+}
+</style>
+</head>
+<body>
+
+<!-- grade pautada + furos de fichário -->
+<svg class="gridlayer" id="gridlayer" preserveAspectRatio="none" aria-hidden="true" focusable="false"></svg>
+<svg class="holes" id="holes" width="14" aria-hidden="true" focusable="false"></svg>
+<div class="frame" aria-hidden="true"></div>
+
+<!-- chrome fixo -->
+<div class="chrome tl"><span class="dot"></span><span>Aula de Informática</span><span style="color:var(--ink-3)">/ Armazenamento em nuvem</span></div>
+<div class="chrome tr">Prof. Victor · Turma RJ</div>
+<div class="chrome bl">Nuvem · OneDrive e organização de arquivos</div>
+<div class="counter"><span id="curnum">01</span><span class="total" id="totalnum"></span></div>
+<div class="sr-only" id="slide-status" role="status" aria-live="polite" aria-atomic="true"></div>
+<div class="ghostnum" id="ghost">01</div>
+<button class="fsbtn" id="fsbtn" type="button" aria-pressed="false">Tela cheia [F]</button>
+
+<div class="progress" id="progress" role="progressbar" aria-label="Progresso da apresentação" aria-valuemin="1"><i id="bar"></i></div>
+
+<main class="stage" id="stage">
+
+<!-- 1 · CAPA -->
+<section class="slide" data-label="Abertura">
+  <svg class="cover-at" viewBox="0 0 300 300" fill="none" aria-hidden="true" focusable="false">
+    <path d="M92 214c-38 0-64-25-64-56 0-28 20-51 47-56 9-30 36-49 68-49 34 0 63 23 71 54 27 4 47 27 47 54 0 30-25 53-56 53H92z" stroke="#09141f" stroke-width="7" stroke-linejoin="round"/>
+    <path d="M150 190v-62m0 0-24 26m24-26 24 26" stroke="#005fb8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="150" cy="150" r="126" stroke="#09141f" stroke-width="2" stroke-dasharray="2 7" opacity=".45"/>
+    <circle cx="150" cy="150" r="140" stroke="#005fb8" stroke-width="2.5" stroke-dasharray="1 12"/>
+  </svg>
+  <div class="titlestack">
+    <div class="kicker rev">Aula de hoje</div>
+    <h1 class="h-xl rev">Arquivos<br><em class="accent">na nuvem</em></h1>
+    <div class="rule rev" style="max-width:26rem"></div>
+    <p class="lead rev">O que é a <b>nuvem</b>, o que é um <b>data center</b> e como usar o <b>OneDrive</b>: criar pastas e arquivos, <em>renomear</em>, <em>excluir</em>, mudar a <em>cor</em> e <b>compartilhar</b>.</p>
+    <div class="cover-meta rev">
+      <span class="tag solid">Informática</span>
+      <span class="tag">Teoria + prática</span>
+      <span class="tag blue"><span id="cover-total"></span> telas · prática no OneDrive e no Outlook</span>
+    </div>
+  </div>
+</section>
+
+<!-- 2 · O QUE É NUVEM -->
+<section class="slide" data-label="O que é nuvem">
+  <div class="kicker rev">01 · Conceito</div>
+  <h2 class="h-lg rev">O que é a <em class="accent">nuvem?</em></h2>
+  <div class="rule rev" style="max-width:34rem"></div>
+  <p class="lead rev">“Nuvem” é o apelido para <b>computadores que ficam ligados 24 horas na internet</b> — os <b>servidores</b> — guardando seus arquivos e rodando programas. Você acessa tudo de <b>qualquer dispositivo</b>, em qualquer lugar.</p>
+  <div class="callout rev" style="margin-top:2.2rem">
+    <div class="lbl">Pense assim</div>
+    <p class="lead" style="font-size:1.25rem">É como o <em>cofre de um banco</em>: o dinheiro não está no seu bolso, mas é <b>seu</b> — e você saca em <b>qualquer agência</b>. Na nuvem, o arquivo não está no seu PC, mas é seu: abre em <b>qualquer tela</b>.</p>
+  </div>
+</section>
+
+<!-- 3 · DATA CENTER -->
+<section class="slide" data-label="Data center">
+  <div class="kicker rev">02 · Onde a nuvem mora</div>
+  <h2 class="h-md rev">O que é um <em class="accent">data center?</em></h2>
+  <p class="lead rev" style="margin-top:1.4rem">É o <b>prédio</b> onde a nuvem existe de verdade: <b>milhares de servidores</b> empilhados, trabalhando sem parar.</p>
+  <ol class="numlist rev" style="margin-top:1.2rem;max-width:62rem">
+    <li><span class="n">01</span><span class="t">Servidores</span><span class="d">Computadores sem tela nem teclado, feitos só para guardar dados e rodar serviços.</span></li>
+    <li><span class="n">02</span><span class="t">Energia</span><span class="d">No-breaks e geradores: um data center <b>nunca desliga</b>.</span></li>
+    <li><span class="n">03</span><span class="t">Refrigeração</span><span class="d">Servidor esquenta muito — o ar-condicionado é gigante e o prédio é frio.</span></li>
+    <li><span class="n">04</span><span class="t">Segurança</span><span class="d">Câmeras, biometria e vigilância: proteção de banco, contra invasão física e digital.</span></li>
+    <li><span class="n">05</span><span class="t">Redundância</span><span class="d">Seu arquivo é copiado em <b>mais de um lugar</b> — se um servidor falha, nada se perde.</span></li>
+  </ol>
+</section>
+
+<!-- 4 · ONEDRIVE -->
+<section class="slide" data-label="OneDrive">
+  <div class="kicker rev">03 · A ferramenta</div>
+  <h2 class="h-md rev">OneDrive: a nuvem da <em class="accent">Microsoft</em></h2>
+  <div class="rule rev" style="max-width:34rem"></div>
+  <p class="lead rev">É o serviço de <b>armazenamento em nuvem</b> da Microsoft: <b>5 GB grátis</b> para guardar arquivos, fotos e documentos — integrado ao <b>Word, Excel e PowerPoint</b> da web.</p>
+  <div class="legend rev">
+    <div class="item">
+      <div class="swatch" style="color:var(--ink)">Uma conta só</div>
+      <p>A mesma conta <span class="mono">@outlook.com</span> que criamos na aula passada <b>já é a chave</b> do OneDrive.</p>
+    </div>
+    <div class="item">
+      <div class="swatch" style="color:var(--accent)">De graça</div>
+      <p>5 GB sem pagar nada. Planos pagos aumentam o espaço — não é o nosso caso hoje.</p>
+    </div>
+    <div class="item">
+      <div class="swatch" style="color:var(--ink-3)">Tudo conversa</div>
+      <p>Documento criado no Word da web <b>já nasce salvo</b> no OneDrive, com salvamento automático.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 5 · VANTAGENS -->
+<section class="slide" data-label="Vantagens">
+  <div class="kicker rev">04 · Vantagens</div>
+  <h2 class="h-md rev">Por que guardar arquivos <em class="accent">na nuvem</em></h2>
+  <div class="vgrid rev" style="margin-top:1.8rem">
+    <div class="vcard"><span class="vn">01</span><span class="vt">De qualquer lugar</span><span class="vd">PC da escola, celular, lan house: basta entrar na conta.</span></div>
+    <div class="vcard"><span class="vn">02</span><span class="vt">Backup</span><span class="vd">Queimou o PC? Os arquivos continuam salvos.</span></div>
+    <div class="vcard"><span class="vn">03</span><span class="vt">Compartilhar por link</span><span class="vd">Sem anexar o mesmo arquivo dez vezes.</span></div>
+    <div class="vcard"><span class="vn">04</span><span class="vt">5 GB grátis</span><span class="vd">Espaço de sobra para documentos e fotos.</span></div>
+    <div class="vcard"><span class="vn">05</span><span class="vt">Salva sozinho</span><span class="vd">Salvamento automático a cada letra digitada.</span></div>
+    <div class="vcard"><span class="vn">06</span><span class="vt">Histórico de versões</span><span class="vd">Apagou sem querer? Dá para voltar a uma versão anterior.</span></div>
+    <div class="vcard"><span class="vn">07</span><span class="vt">Trabalho em conjunto</span><span class="vd">Duas pessoas editando o mesmo documento ao mesmo tempo.</span></div>
+    <div class="vcard"><span class="vn">08</span><span class="vt">Não ocupa o PC</span><span class="vd">Arquivos ficam na nuvem e são baixados sob demanda.</span></div>
+  </div>
+</section>
+
+<!-- 6 · ENTRANDO NO ONEDRIVE -->
+<section class="slide" data-label="Acessar o OneDrive">
+  <div class="kicker rev">05 · Prática I</div>
+  <h2 class="h-md rev">Entrando no <em class="accent">OneDrive</em></h2>
+  <ol class="numlist rev" style="margin-top:1.3rem;max-width:62rem">
+    <li><span class="n">01</span><span class="t">Abra o Outlook</span><span class="d">Entre em <span class="mono">outlook.com</span> com a conta que você criou na aula passada.</span></li>
+    <li><span class="n">02</span><span class="t">Menu de aplicativos</span><span class="d">Clique no quadrado de <b>9 pontinhos</b>, no canto superior esquerdo.</span></li>
+    <li><span class="n">03</span><span class="t">OneDrive</span><span class="d">Clique no ícone da <b>nuvem azul</b>. O OneDrive abre em outra aba.</span></li>
+    <li><span class="n">04</span><span class="t">Reconheça a tela</span><span class="d">À esquerda: <b>Início, Meus arquivos, Compartilhados, Lixeira</b>. No topo: o botão <b>“Adicionar novo”</b>.</span></li>
+    <li><span class="n">05</span><span class="t">Atalho direto</span><span class="d">Também funciona entrar em <span class="mono">onedrive.live.com</span> com a mesma conta.</span></li>
+  </ol>
+  <div class="callout rev" style="margin-top:1.5rem;max-width:62rem">
+    <div class="lbl">Conta é chave</div>
+    <p class="lead" style="font-size:1.14rem">Não existe “criar conta no OneDrive”: quem tem <b>@outlook.com</b> <em>já tem</em> OneDrive.</p>
+  </div>
+</section>
+
+<!-- 7 · CRIAR PASTAS E ARQUIVOS -->
+<section class="slide" data-label="Criar pastas e arquivos">
+  <div class="kicker rev">06 · Prática II</div>
+  <h2 class="h-md rev">Criar <em class="accent">pastas</em> e <em class="accent">arquivos</em></h2>
+  <ol class="numlist rev" style="margin-top:1.3rem;max-width:62rem">
+    <li><span class="n">01</span><span class="t">Adicionar novo</span><span class="d">Clique no botão <b>“Adicionar novo”</b>, no topo da tela.</span></li>
+    <li><span class="n">02</span><span class="t">Pasta</span><span class="d">Escolha <b>“Pasta”</b> e dê um nome claro — ex.: <span class="mono">Curso Informática</span>.</span></li>
+    <li><span class="n">03</span><span class="t">Arquivo</span><span class="d">No mesmo botão: <b>Documento do Word</b>, Pasta de trabalho do <b>Excel</b> ou Apresentação do <b>PowerPoint</b>.</span></li>
+    <li><span class="n">04</span><span class="t">Salva sozinho</span><span class="d">O arquivo abre no navegador e cada letra é salva automaticamente na nuvem.</span></li>
+    <li><span class="n">05</span><span class="t">Enviar do PC</span><span class="d">“Adicionar novo” → <b>Carregar arquivo</b> sobe fotos e documentos que estão no computador.</span></li>
+  </ol>
+  <div class="callout rev" style="margin-top:1.5rem;max-width:62rem">
+    <div class="lbl">Nomeie na hora</div>
+    <p class="lead" style="font-size:1.14rem">Nada de <span class="mono">Documento1.docx</span>: nome claro hoje é <b>arquivo encontrado</b> amanhã.</p>
+  </div>
+</section>
+
+<!-- 8 · RENOMEAR E EXCLUIR -->
+<section class="slide" data-label="Renomear e excluir">
+  <div class="kicker rev">07 · Prática III</div>
+  <h2 class="h-md rev">Renomear e <em class="accent">excluir</em></h2>
+  <ol class="numlist rev" style="margin-top:1.3rem;max-width:62rem">
+    <li><span class="n">01</span><span class="t">Abra o menu</span><span class="d">Clique nos <b>três pontinhos “···”</b> ao lado do item — ou use o <b>botão direito</b> do mouse.</span></li>
+    <li><span class="n">02</span><span class="t">Renomear</span><span class="d">Corrige o nome <b>sem refazer</b> o arquivo. Funciona para pastas e documentos.</span></li>
+    <li><span class="n">03</span><span class="t">Excluir</span><span class="d">Remove o item da pasta — ele vai para a <b>Lixeira</b>, não some na hora.</span></li>
+    <li><span class="n">04</span><span class="t">Lixeira</span><span class="d">Guarda os excluídos por cerca de <b>30 dias</b>: dá para <b>restaurar</b> ou esvaziar de vez.</span></li>
+  </ol>
+  <div class="callout rev" style="margin-top:1.5rem;max-width:62rem">
+    <div class="lbl">Atenção</div>
+    <p class="lead" style="font-size:1.14rem">Excluir na nuvem apaga em <b>todos os dispositivos</b> sincronizados. Desconfiou? <b>Não exclua — renomeie e mova.</b></p>
+  </div>
+</section>
+
+<!-- 9 · COR DAS PASTAS -->
+<section class="slide" data-label="Cor das pastas">
+  <div class="kicker rev">08 · Organização visual</div>
+  <h2 class="h-md rev">Trocar a <em class="accent">cor</em> das pastas</h2>
+  <div class="duo rev" style="margin-top:1.4rem;grid-template-columns:1fr 1fr">
+    <div class="panel zap">
+      <div class="ph"><span>Botão direito na pasta → “Cor da pasta”</span><span>✓</span></div>
+      <div class="folderrow">
+        <div class="folder">
+          <svg viewBox="0 0 46 36" aria-hidden="true" focusable="false"><path d="M3 8a3 3 0 0 1 3-3h11l4 5h19a3 3 0 0 1 3 3v17a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z" fill="#d83b01"/></svg>
+          <span class="fname">Urgente</span>
+        </div>
+        <div class="folder">
+          <svg viewBox="0 0 46 36" aria-hidden="true" focusable="false"><path d="M3 8a3 3 0 0 1 3-3h11l4 5h19a3 3 0 0 1 3 3v17a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z" fill="#107c41"/></svg>
+          <span class="fname">Curso</span>
+        </div>
+        <div class="folder">
+          <svg viewBox="0 0 46 36" aria-hidden="true" focusable="false"><path d="M3 8a3 3 0 0 1 3-3h11l4 5h19a3 3 0 0 1 3 3v17a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z" fill="#d4a72c"/></svg>
+          <span class="fname">Trabalho</span>
+        </div>
+        <div class="folder">
+          <svg viewBox="0 0 46 36" aria-hidden="true" focusable="false"><path d="M3 8a3 3 0 0 1 3-3h11l4 5h19a3 3 0 0 1 3 3v17a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z" fill="#0078d4"/></svg>
+          <span class="fname">Pessoal</span>
+        </div>
+        <div class="folder">
+          <svg viewBox="0 0 46 36" aria-hidden="true" focusable="false"><path d="M3 8a3 3 0 0 1 3-3h11l4 5h19a3 3 0 0 1 3 3v17a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z" fill="#8c8f8a"/></svg>
+          <span class="fname">Padrão</span>
+        </div>
+      </div>
+      <p style="font-size:.98rem;color:var(--ink-3);margin-top:.9rem;line-height:1.45">Cor não é enfeite: é <b>categoria visual</b>. O olho acha a pasta antes de ler o nome.</p>
+    </div>
+    <div class="panel mail">
+      <div class="ph"><span>Passo a passo</span><span>01 → 03</span></div>
+      <div class="maildoc">
+        <div class="mrow"><b>01</b>Clique com o <b>botão direito</b> na pasta (ou nos “···”).</div>
+        <div class="mrow"><b>02</b>Escolha <b>“Cor da pasta”</b> no menu.</div>
+        <div class="mrow"><b>03</b>Toque na cor desejada — a pasta muda na hora.</div>
+        <div class="body">Sugestão de código de cores: <b>vermelho</b> = urgente, <b>verde</b> = estudos, <b>amarelo</b> = trabalho, <b>azul</b> = pessoal.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 · COMPARTILHAR -->
+<section class="slide" data-label="Compartilhar">
+  <div class="kicker rev">09 · Prática IV</div>
+  <h2 class="h-md rev">Compartilhar um <em class="accent">arquivo</em></h2>
+  <ol class="numlist rev" style="margin-top:1.3rem;max-width:62rem">
+    <li><span class="n">01</span><span class="t">Compartilhar</span><span class="d">Selecione o arquivo e clique em <b>“Compartilhar”</b> (ícone de setinha).</span></li>
+    <li><span class="n">02</span><span class="t">Permissão</span><span class="d"><b>“Pode editar”</b>: a pessoa altera o documento. <b>“Pode exibir”</b>: ela só vê, sem mexer.</span></li>
+    <li><span class="n">03</span><span class="t">Copiar link</span><span class="d">Gera um endereço que você cola no <b>e-mail</b> ou no WhatsApp.</span></li>
+    <li><span class="n">04</span><span class="t">Enviar convite</span><span class="d">Ou digite o <b>e-mail da pessoa</b> e o OneDrive manda o convite sozinho.</span></li>
+    <li><span class="n">05</span><span class="t">Desfazer</span><span class="d">Em <b>“Gerenciar acesso”</b> você remove o link e o compartilhamento acaba.</span></li>
+  </ol>
+  <div class="callout rev" style="margin-top:1.5rem;max-width:62rem">
+    <div class="lbl">A grande ideia</div>
+    <p class="lead" style="font-size:1.14rem">Compartilhe o <b>link</b>, não o arquivo: todo mundo abre sempre a <em>versão mais atual</em> — acaba a confusão de <span class="mono">trabalho-final-V2-AGORAVAI.docx</span>.</p>
+  </div>
+</section>
+
+<!-- 11 · E NO OUTLOOK? -->
+<section class="slide" data-label="Também no Outlook">
+  <div class="kicker rev">10 · Comparativo</div>
+  <h2 class="h-md rev">As mesmas ideias, <em class="accent">também no Outlook</em></h2>
+  <div class="versus rev" style="margin-top:1.6rem">
+    <div class="vs-head">
+      <span></span>
+      <span class="colh"><span class="tag solid" style="font-size:.6rem;background:var(--accent);color:#fff">OneDrive · arquivos</span></span>
+      <span class="colh" style="color:var(--ink-3)"><span class="tag" style="font-size:.6rem;border-color:var(--ink-3);color:var(--ink-3)">Outlook · e-mails</span></span>
+    </div>
+    <div class="vs-row"><span class="crit">Criar pasta</span><span class="mail"><b>Adicionar novo</b> → Pasta</span><span class="zap">Botão direito em “Pastas” → <b>Criar nova pasta</b></span></div>
+    <div class="vs-row"><span class="crit">Renomear</span><span class="mail">“···” → <b>Renomear</b></span><span class="zap">Botão direito na pasta → <b>Renomear</b></span></div>
+    <div class="vs-row"><span class="crit">Excluir</span><span class="mail">“···” → <b>Excluir</b> (vai p/ Lixeira)</span><span class="zap">Tecla <b>Delete</b> ou botão Excluir (vai p/ <b>Itens Excluídos</b>)</span></div>
+    <div class="vs-row"><span class="crit">Organizar</span><span class="mail">Mover arquivos entre pastas, cores por categoria</span><span class="zap">Arrastar a mensagem para a pasta do assunto</span></div>
+    <div class="vs-row"><span class="crit">Recuperar</span><span class="mail">Lixeira: restaura em até ~30 dias</span><span class="zap">Pasta “Itens Excluídos”: basta arrastar de volta</span></div>
+  </div>
+</section>
+
+<!-- 12 · ATIVIDADE -->
+<section class="slide" data-label="Atividade prática">
+  <div class="kicker rev">11 · Mão na massa</div>
+  <h2 class="h-md rev">Hoje é dia de <em class="accent">organizar</em></h2>
+  <ul class="check rev">
+    <li><span class="box"></span><span class="ct">Abrir o OneDrive</span><span class="cd">Pelo menu de 9 pontinhos do Outlook — reconheça a tela.</span></li>
+    <li><span class="box"></span><span class="ct">Criar a pasta do curso</span><span class="cd">“Adicionar novo” → Pasta → nome: Curso Informática.</span></li>
+    <li><span class="box"></span><span class="ct">Criar um documento</span><span class="cd">Documento do Word dentro da pasta: escreva três linhas sobre você.</span></li>
+    <li><span class="box"></span><span class="ct">Renomear e colorir</span><span class="cd">Dê um nome sério ao documento e uma cor à pasta.</span></li>
+    <li><span class="box"></span><span class="ct">Excluir e restaurar</span><span class="cd">Apague um item de teste e recupere-o na Lixeira.</span></li>
+    <li><span class="box"></span><span class="ct">Compartilhar por link</span><span class="cd">Gere o link “Pode exibir” e mande para o colega pelo Outlook.</span></li>
+  </ul>
+  <div class="callout rev" style="margin-top:1.6rem;max-width:58rem">
+    <div class="lbl">Meta da aula</div>
+    <p class="lead" style="font-size:1.1rem"><b>1 pasta</b> colorida · <b>1 documento</b> criado e renomeado · <b>1 link</b> compartilhado · <b>1 pasta de e-mail</b> no Outlook.</p>
+  </div>
+</section>
+
+<!-- 13 · QUIZ -->
+<section class="slide" data-label="Quiz">
+  <div class="kicker rev">12 · Quiz</div>
+  <h2 class="h-md rev">Quiz <em class="accent">relâmpago</em></h2>
+  <div class="quiz rev" style="margin-top:1.5rem">
+    <div class="qstep" id="qstep">Pergunta 1 de 4</div>
+    <div class="qq" id="qq" tabindex="-1"></div>
+    <div id="qopts" role="group" aria-labelledby="qq"></div>
+    <div class="qfeed" id="qfeed" role="status" aria-live="polite" aria-atomic="true"></div>
+    <button class="qnext" id="qnext" type="button" style="visibility:hidden">Próxima →</button>
+  </div>
+</section>
+
+<!-- 14 · RESUMO -->
+<section class="slide" data-label="Resumo">
+  <div class="kicker rev">13 · Para levar para casa</div>
+  <h2 class="h-lg rev" style="margin-bottom:1.6rem">Resumindo</h2>
+  <ul class="take rev" style="max-width:66rem">
+    <li><span class="tn">→</span><span class="tt">Nuvem = servidores em um <em>data center</em>: seus arquivos acessíveis de <em class="accent">qualquer lugar.</em></span></li>
+    <li><span class="tn">→</span><span class="tt">OneDrive: criar, renomear, excluir, colorir — <em>com a conta Outlook que você já tem.</em></span></li>
+    <li><span class="tn">→</span><span class="tt">Compartilhe o <em class="accent">link</em>, não o arquivo: todo mundo vê a versão mais atual.</span></li>
+  </ul>
+  <div class="rev" style="margin-top:2.4rem;display:flex;align-items:center;gap:1.4rem">
+    <span class="tag blue" style="font-size:.78rem;padding:.5rem 1.1rem">Dúvidas?</span>
+    <span class="mono" style="font-size:.72rem;letter-spacing:.18em;color:var(--ink-3)">FIM · OBRIGADO PELA ATENÇÃO</span>
+  </div>
+</section>
+
+</main>
+
+<button class="navbtn prev" id="prev" type="button" aria-label="Anterior">←</button>
+<button class="navbtn next" id="next" type="button" aria-label="Próximo">→</button>
+<div class="hint" id="hint">← → navegar · F tela cheia</div>
+
+<script>
+/* grade pautada + furos de fichário (SVG, tracejado 1,5) */
+(function(){
+  const g=document.getElementById('gridlayer');
+  const w=innerWidth,h=innerHeight;
+  g.setAttribute('viewBox',`0 0 ${w} ${h}`);
+  let s='';
+  for(let x=196;x<w;x+=196) s+=`<line x1="${x}" y1="0" x2="${x}" y2="${h}" stroke="#09141f" stroke-width="1" stroke-dasharray="1,5" opacity=".16"/>`;
+  for(let y=196;y<h;y+=196) s+=`<line x1="0" y1="${y}" x2="${w}" y2="${y}" stroke="#09141f" stroke-width="1" stroke-dasharray="1,5" opacity=".10"/>`;
+  g.innerHTML=s;
+  const hh=document.getElementById('holes');
+  hh.setAttribute('viewBox',`0 0 14 ${h}`);
+  let c='';
+  for(let y=h*0.16;y<h*0.92;y+=h*0.19) c+=`<circle cx="7" cy="${y}" r="6" fill="#09141f"/>`;
+  hh.innerHTML=c;
+})();
+
+/* motor de slides */
+const slides=[...document.querySelectorAll('.slide')];
+const total=slides.length;
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let cur=0, busy=false;
+
+const curnum=document.getElementById('curnum'),
+      ghost=document.getElementById('ghost'),
+      bar=document.getElementById('bar'),
+      totalnum=document.getElementById('totalnum'),
+      coverTotal=document.getElementById('cover-total'),
+      progress=document.getElementById('progress'),
+      slideStatus=document.getElementById('slide-status'),
+      prevBtn=document.getElementById('prev'),
+      nextBtn=document.getElementById('next');
+
+totalnum.textContent=`/ ${total}`;
+coverTotal.textContent=total;
+progress.setAttribute('aria-valuemax',total);
+
+function pad(n){return String(n+1).padStart(2,'0')}
+
+function syncNavigation(){
+  curnum.textContent=pad(cur);
+  ghost.textContent=pad(cur);
+  bar.style.width=((cur+1)/total*100)+'%';
+  progress.setAttribute('aria-valuenow',cur+1);
+  prevBtn.disabled=cur===0;
+  nextBtn.disabled=cur===total-1;
+  slides.forEach((slide,i)=>slide.setAttribute('aria-hidden',i===cur?'false':'true'));
+  slideStatus.textContent=`Slide ${cur+1} de ${total}: ${slides[cur].dataset.label}`;
+  if(location.hash!==`#${cur+1}`)history.replaceState(null,'',`#${cur+1}`);
+}
+
+function go(n,dir){
+  if(busy||n===cur||n<0||n>=total) return;
+  document.body.classList.remove('instant');
+  busy=true;
+  const from=slides[cur], to=slides[n];
+  const focused=document.activeElement;
+  const moveFocus=from.contains(focused)||(focused===prevBtn&&n===0)||(focused===nextBtn&&n===total-1);
+  if(moveFocus)focused.blur();
+  dir = dir || (n>cur?1:-1);
+  from.classList.remove('active','enter-left','enter-right');
+  from.classList.add(dir>0?'exit-left':'exit-right');
+  to.classList.remove('exit-left','exit-right','enter-left','enter-right');
+  to.scrollTop=0;
+  void to.offsetWidth;
+  to.classList.add('active', dir>0?'enter-right':'enter-left');
+  cur=n;
+  syncNavigation();
+  if(moveFocus){
+    const heading=to.querySelector('h1,h2');
+    heading.tabIndex=-1;
+    heading.focus({preventScroll:true});
+  }
+  setTimeout(()=>{from.classList.remove('exit-left','exit-right');busy=false},reduceMotion.matches?0:820);
+}
+
+/* link direto: index.html#3 abre no slide 3 */
+const start=Math.min(Math.max(parseInt(location.hash.slice(1))||1,1),total)-1;
+if(start>0) document.body.classList.add('instant');
+cur=start;
+slides[cur].classList.add('active');
+syncNavigation();
+
+nextBtn.onclick=()=>go(cur+1,1);
+prevBtn.onclick=()=>go(cur-1,-1);
+
+function canScroll(dir){
+  const s=slides[cur];
+  return dir>0?s.scrollTop+s.clientHeight<s.scrollHeight-1:s.scrollTop>1;
+}
+
+function step(dir){
+  if(canScroll(dir))slides[cur].scrollBy({top:dir*innerHeight*.75,behavior:reduceMotion.matches?'auto':'smooth'});
+  else go(cur+dir,dir);
+}
+
+addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.target.closest?.('button')&&[' ','Enter'].includes(e.key))return;
+  if(e.key==='ArrowRight'){e.preventDefault();go(cur+1,1)}
+  if(e.key==='ArrowLeft'){e.preventDefault();go(cur-1,-1)}
+  if(['ArrowDown',' ','PageDown'].includes(e.key)){e.preventDefault();step(1)}
+  if(['ArrowUp','PageUp'].includes(e.key)){e.preventDefault();step(-1)}
+  if(e.key==='Home'){e.preventDefault();go(0,-1)}
+  if(e.key==='End'){e.preventDefault();go(total-1,1)}
+  if(e.key.toLowerCase()==='f')toggleFS();
+});
+
+/* clique nas metades da tela */
+document.getElementById('stage').addEventListener('click',e=>{
+  if(e.target.closest('button')||matchMedia('(pointer:coarse)').matches)return;
+  (e.clientX>innerWidth/2)?go(cur+1,1):go(cur-1,-1);
+});
+
+/* toque */
+let tx=0,ty=0,tblocked=false;
+function isHorizontalSwipe(dx,dy){return Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)}
+addEventListener('touchstart',e=>{
+  tx=e.touches[0].clientX;ty=e.touches[0].clientY;
+  tblocked=!!e.target.closest('button');
+},{passive:true});
+addEventListener('touchend',e=>{
+  const dx=e.changedTouches[0].clientX-tx;
+  const dy=e.changedTouches[0].clientY-ty;
+  if(!tblocked&&isHorizontalSwipe(dx,dy)) dx<0?go(cur+1,1):go(cur-1,-1);
+},{passive:true});
+
+/* roda do mouse (com trava) */
+let wlock=false;
+addEventListener('wheel',e=>{
+  if(wlock||Math.abs(e.deltaY)<24)return;
+  const dir=e.deltaY>0?1:-1;
+  if(canScroll(dir))return;
+  e.preventDefault();
+  wlock=true;setTimeout(()=>wlock=false,900);
+  go(cur+dir,dir);
+},{passive:false});
+
+/* tela cheia */
+function toggleFS(){
+  if(!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+  else document.exitFullscreen?.();
+}
+const fsbtn=document.getElementById('fsbtn');
+fsbtn.onclick=toggleFS;
+addEventListener('fullscreenchange',()=>{
+  const active=!!document.fullscreenElement;
+  fsbtn.setAttribute('aria-pressed',active);
+  fsbtn.textContent=active?'Sair da tela cheia [F]':'Tela cheia [F]';
+});
+
+/* quiz */
+const quizData=[
+ {q:"Seus arquivos estão “na nuvem”. Onde eles ficam, de verdade?",opts:["Dentro do seu PC, só que compactados","Em servidores dentro de um data center","Em um satélite da Microsoft"],a:1,f:"Nuvem = <b>servidores ligados 24h</b> num data center; você acessa tudo pela internet."},
+ {q:"Qual botão cria pastas e documentos novos no OneDrive?",opts:["Responder","Adicionar novo","Tela cheia"],a:1,f:"O botão <b>“Adicionar novo”</b> cria pastas, Word, Excel, PowerPoint — e sobe arquivos do PC."},
+ {q:"Ao excluir um arquivo no OneDrive, ele…",opts:["Some para sempre na hora","Vai para a Lixeira e pode ser restaurado","Vira vírus"],a:1,f:"A <b>Lixeira</b> guarda os excluídos por cerca de 30 dias — dá para recuperar."},
+ {q:"Você quer que o colega ALTERE o documento que compartilhou. Qual permissão?",opts:["Pode exibir","Pode editar","Bloquear download"],a:1,f:"<b>“Pode editar”</b> permite alterar; “Pode exibir” é só leitura."}
+];
+let qi=0,qok=0,qdone=false;
+const qstep=document.getElementById('qstep'),qq=document.getElementById('qq'),
+      qopts=document.getElementById('qopts'),qfeed=document.getElementById('qfeed'),
+      qnext=document.getElementById('qnext');
+function qrender(focusQuestion=false){
+  const d=quizData[qi];
+  qstep.textContent=`Pergunta ${qi+1} de ${quizData.length}`;
+  qq.textContent=d.q;
+  qfeed.innerHTML='';
+  qnext.style.visibility='hidden';
+  qnext.textContent='Próxima →';
+  qopts.innerHTML='';
+  d.opts.forEach((t,i)=>{
+    const b=document.createElement('button');
+    b.type='button';
+    b.className='qopt';
+    b.innerHTML=`<span>${String.fromCharCode(65+i)}) ${t}</span><span class="mark"></span>`;
+    b.onclick=()=>{
+      [...qopts.children].forEach((c,j)=>{
+        c.disabled=true;
+        if(j===d.a){c.classList.add('right');c.querySelector('.mark').textContent='✓'}
+        else if(c===b){c.classList.add('wrong');c.querySelector('.mark').textContent='✕'}
+      });
+      if(i===d.a)qok++;
+      qfeed.innerHTML=d.f;
+      qnext.style.visibility='visible';
+      if(qi===quizData.length-1)qnext.textContent='Ver resultado →';
+      qnext.focus({preventScroll:true});
+    };
+    qopts.appendChild(b);
+  });
+  if(focusQuestion)qq.focus();
+}
+qnext.onclick=()=>{
+  if(qdone){qi=0;qok=0;qdone=false;qrender(true);return}
+  if(qi<quizData.length-1){qi++;qrender(true)}
+  else{
+    qdone=true;
+    qstep.textContent='Fim do quiz';
+    qq.textContent=`Pontuação da turma: ${qok} de ${quizData.length}`;
+    qopts.innerHTML='';
+    qfeed.innerHTML='Discutam em voz alta: por que as outras alternativas estavam erradas?';
+    qnext.textContent='Recomeçar ↺';
+    qq.focus();
+  }
+};
+qrender();
+
+function selfCheck(){
+  const visible=slides.filter(slide=>slide.getAttribute('aria-hidden')==='false');
+  const ok=totalnum.textContent===`/ ${total}`&&coverTotal.textContent===String(total)&&
+    visible.length===1&&visible[0]===slides[cur]&&
+    prevBtn.disabled===(cur===0)&&nextBtn.disabled===(cur===total-1)&&
+    !document.activeElement.closest?.('.slide[aria-hidden="true"]')&&
+    isHorizontalSwipe(51,0)&&!isHorizontalSwipe(51,52);
+  if(!ok)throw new Error('Falha na autoverificação da apresentação');
+  return 'Autoverificação concluída';
+}
+if(new URLSearchParams(location.search).has('self-test'))console.info(selfCheck());
+
+/* some a dica após a primeira navegação */
+let hinted=false;
+const hint=document.getElementById('hint');
+const hideHint=()=>{if(!hinted){hinted=true;hint.style.opacity=0}};
+addEventListener('keydown',hideHint,{once:false});
+</script>
+</body>
+</html>
